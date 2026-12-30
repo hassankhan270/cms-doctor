@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.cms-guardian/
+apps/cli/bundle/
+apps/cli/assets/
+*.cms-guardian-backup
+*.tgz
+.DS_Store

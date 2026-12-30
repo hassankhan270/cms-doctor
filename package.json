@@ -1,0 +1,21 @@
+{
+  "name": "cms-guardian-ai",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json && node scripts/bundle.mjs",
+    "test": "pnpm build && vitest run",
+    "audit:site": "node --env-file-if-exists=.env apps/cli/bundle/cli.js scan --all"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^25.9.13",
+    "esbuild": "^0.28",
+    "node-html-parser": "^9.1.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

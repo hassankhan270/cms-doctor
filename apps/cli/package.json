@@ -1,0 +1,41 @@
+{
+  "name": "cms-guardian-ai",
+  "version": "0.1.0",
+  "description": "Read-only security, performance and content audits for WordPress, for Claude Code, Cursor and Codex over MCP.",
+  "license": "MIT",
+  "author": "Hassan khan",
+  "type": "module",
+  "bin": {
+    "cms-guardian-ai": "bundle/cli.js"
+  },
+  "files": [
+    "bundle",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mcp",
+    "wordpress",
+    "audit",
+    "security",
+    "cursor",
+    "claude-code",
+    "codex"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "node-html-parser": "^9.0.25",
+    "smol-toml": "^1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cms-guardian/core": "workspace:*",
+    "@cms-guardian/mcp-server": "workspace:*",
+    "@cms-guardian/wordpress-adapter": "workspace:*"
+  },
+  "scripts": {
+    "prepublishOnly": "cd ../.. && pnpm test"
+  }
+}

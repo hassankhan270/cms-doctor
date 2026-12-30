@@ -1,0 +1,8 @@
+{
+  "name": "@cms-guardian/performance-agent",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {"@cms-guardian/core": "workspace:*", "node-html-parser": "^9.0.25", "@cms-guardian/wordpress-adapter": "workspace:*"}
+}

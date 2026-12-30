@@ -1,0 +1,16 @@
+{
+  "name": "@cms-guardian/mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./dist/lib.js",
+  "types": "./dist/lib.d.ts",
+  "dependencies": {
+    "@cms-guardian/core": "workspace:*",
+    "@cms-guardian/wordpress-adapter": "workspace:*",
+    "@cms-guardian/security-agent": "workspace:*",
+    "@cms-guardian/performance-agent": "workspace:*",
+    "@cms-guardian/content-agent": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
+}
