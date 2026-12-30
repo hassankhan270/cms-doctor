@@ -31,16 +31,16 @@ No LLM is used by the scanners. Nothing here writes to your site, apart from the
 
 ## Quick start
 
-Needs Node 22+. Once the package is published to npm, run this inside your project:
+Needs Node 22+. Run this inside your project:
 
 ```bash
-npx cms-guardian-ai install --agent cursor     # or: claude, codex
+npx cms-guardian-ai install --agent cursor     # or: claude, codex, grok
 npx cms-guardian-ai connect wordpress
 ```
 
 Then ask your agent: "Run a CMS Guardian AI audit on my WordPress website. Do not change anything."
 
-**It is not published yet.** Until then, run it from this repository:
+To run it from this repository instead:
 
 ```bash
 pnpm install && pnpm build
