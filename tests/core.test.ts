@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HttpClient, isPrivateAddress, Scan, buildReport, toMarkdown, toFixPlan } from '../packages/core/dist/index.js';
+import { HttpClient, isPrivateAddress, Scan, buildReport, toMarkdown, toFixPlan, toPdf } from '../packages/core/dist/index.js';
 import { compareVersions, inRange, matchAdvisories } from '../packages/security-agent/dist/index.js';
 import { headingProblems, shingles, similarity } from '../packages/content-agent/dist/index.js';
 import { parse } from 'node-html-parser';
@@ -25,6 +25,7 @@ describe('findings', () => {
     expect(markdown).toContain('security/c: boom');
     expect(markdown).not.toContain('<script>');
     expect(toFixPlan(report)).toContain('Nothing has been changed');
+    expect((await toPdf(report)).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });
 

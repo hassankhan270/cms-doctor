@@ -1,6 +1,6 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { buildReport, MODULES, toMarkdown, type AuditReport, type ModuleName, type ScanResult } from '@cms-guardian/core';
+import { buildReport, MODULES, toMarkdown, toPdf, type AuditReport, type ModuleName, type ScanResult } from '@cms-guardian/core';
 import { findProjectConfig, loadConfig, WordPressAdapter } from '@cms-guardian/wordpress-adapter';
 import { scanContent } from '@cms-guardian/content-agent';
 import { scanPerformance } from '@cms-guardian/performance-agent';
@@ -31,12 +31,16 @@ export async function runAudit(modules: readonly ModuleName[] = MODULES): Promis
   return report;
 }
 
+const reportName = (report: AuditReport) => report.generatedAt.replace(/[:.]/g, '-');
+
+export const pdfPath = (report: AuditReport) => join(dataDir(), 'reports', `${reportName(report)}.pdf`);
+
 async function save(report: AuditReport): Promise<void> {
   const dir = join(dataDir(), 'reports');
   await mkdir(dir, { recursive: true });
-  const name = report.generatedAt.replace(/[:.]/g, '-');
-  await writeFile(join(dir, `${name}.json`), JSON.stringify(report, null, 2), { mode: 0o600 });
-  await writeFile(join(dir, `${name}.md`), toMarkdown(report), { mode: 0o600 });
+  await writeFile(join(dir, `${reportName(report)}.json`), JSON.stringify(report, null, 2), { mode: 0o600 });
+  await writeFile(join(dir, `${reportName(report)}.md`), toMarkdown(report), { mode: 0o600 });
+  await writeFile(pdfPath(report), await toPdf(report), { mode: 0o600 });
 }
 
 export async function logAction(tool: string, outcome: 'ok' | 'error'): Promise<void> {

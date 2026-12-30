@@ -13,7 +13,7 @@ First milestone (specification §16).
 | Security, performance and content scans | Applying fixes, approvals, rollback |
 | MCP server, CLI, agent skills | Lighthouse / Core Web Vitals |
 | Companion diagnostics plugin | Local source-code and dependency scanning |
-| Reports, scan history, local audit log | Readability and grammar checks |
+| Reports (PDF, Markdown, JSON), scan history, local audit log | Readability and grammar checks |
 | | Strapi, Payload, Directus |
 
 No LLM is used by the scanners. Nothing here writes to your site, apart from the companion plugin recording its own request log.

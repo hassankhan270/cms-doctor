@@ -5,7 +5,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { MODULES, toMarkdown, type ModuleName } from '@cms-guardian/core';
-import { connect, createServer, dataDir, runAudit } from '@cms-guardian/mcp-server';
+import { connect, createServer, dataDir, pdfPath, runAudit } from '@cms-guardian/mcp-server';
 import { findProjectConfig, saveConnection, WordPressAdapter } from '@cms-guardian/wordpress-adapter';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { AGENTS } from './agents.js';
@@ -116,7 +116,7 @@ async function main(): Promise<void> {
       if (module && !MODULES.includes(module)) throw new Error(`Unknown scan "${module}"`);
       const report = await runAudit(module && !values.all ? [module] : MODULES);
       console.log(toMarkdown(report));
-      console.error(`\nSaved under ${dataDir()}/reports`);
+      console.error(`\nPDF report: ${pdfPath(report)}\nMarkdown and JSON copies are in ${dataDir()}/reports`);
       return;
     }
 

@@ -10,6 +10,6 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
-  external: ['@modelcontextprotocol/sdk', 'node-html-parser', 'smol-toml', 'zod'],
+  external: ['@modelcontextprotocol/sdk', 'node-html-parser', 'pdfkit', 'smol-toml', 'zod'],
 });
 await chmod('apps/cli/bundle/cli.js', 0o755);
