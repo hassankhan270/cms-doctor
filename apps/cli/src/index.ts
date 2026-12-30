@@ -22,7 +22,13 @@ const HELP = `CMS Guardian AI ${VERSION}: read-only audits for WordPress
   config                                    Show which connection is used
   mcp                                       Run the MCP server (used by agents)
 
-Options: --dir <project> --dry-run --force`;
+Options: --dir <project> --dry-run --force
+
+Optional scan checks:
+  --pagespeed [--pagespeed-key K]  Core Web Vitals (sends the home page address to Google)
+  --source <folder>                Scan local source code, for example wp-content
+  --osv                            Check dependencies (sends names and versions to api.osv.dev)
+  --vuln-feed <file>               Match plugins and themes against a downloaded feed`;
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
@@ -33,6 +39,11 @@ async function main(): Promise<void> {
       url: { type: 'string' },
       username: { type: 'string' },
       all: { type: 'boolean' },
+      pagespeed: { type: 'boolean' },
+      'pagespeed-key': { type: 'string' },
+      source: { type: 'string' },
+      osv: { type: 'boolean' },
+      'vuln-feed': { type: 'string' },
       'dry-run': { type: 'boolean' },
       force: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -111,10 +122,19 @@ async function main(): Promise<void> {
       return;
 
     case 'scan': {
+      // Paths are relative to where the command was typed, not to --dir.
+      const path = (p?: string) => (p === undefined ? undefined : resolve(p));
+      const checks = {
+        pagespeed: values.pagespeed,
+        pagespeedKey: values['pagespeed-key'],
+        source: path(values.source),
+        osv: values.osv,
+        vulnFeed: path(values['vuln-feed']),
+      };
       process.chdir(dir);
       const module = target as ModuleName | undefined;
       if (module && !MODULES.includes(module)) throw new Error(`Unknown scan "${module}"`);
-      const report = await runAudit(module && !values.all ? [module] : MODULES);
+      const report = await runAudit(module && !values.all ? [module] : MODULES, checks);
       console.log(toMarkdown(report));
       console.error(`\nPDF report: ${pdfPath(report)}\nMarkdown and JSON copies are in ${dataDir()}/reports`);
       return;

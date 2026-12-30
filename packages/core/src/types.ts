@@ -1,7 +1,7 @@
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 export type Confidence = 'high' | 'medium' | 'low';
-export const MODULES = ['security', 'performance', 'content'] as const;
+export const MODULES = ['security', 'performance', 'seo', 'content', 'code'] as const;
 export type ModuleName = (typeof MODULES)[number];
 
 export interface Finding {

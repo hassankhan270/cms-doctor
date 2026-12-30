@@ -2,7 +2,7 @@
 /**
  * Plugin Name: CMS Guardian Connector
  * Description: Read-only diagnostics for CMS Guardian AI. Performs no changes to the site.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: MIT
@@ -55,6 +55,26 @@ function cms_guardian_diagnostics() {
 		'debugDisplay'        => defined( 'WP_DEBUG_DISPLAY' ) && WP_DEBUG_DISPLAY,
 		'fileEditingDisabled' => defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT,
 		'pluginUpdates'       => $plugin_updates,
+		'database'            => cms_guardian_database(),
+	);
+}
+
+/** Counts and sizes only. No option values or content leave the site. */
+function cms_guardian_database() {
+	global $wpdb;
+
+	return array(
+		'autoloadBytes'     => (int) $wpdb->get_var( "SELECT SUM(LENGTH(option_value)) FROM {$wpdb->options} WHERE autoload IN ('yes','on','auto-on','auto')" ),
+		'revisions'         => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'revision'" ),
+		'expiredTransients' => (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value < %d",
+				$wpdb->esc_like( '_transient_timeout_' ) . '%',
+				time()
+			)
+		),
+		'objectCache'       => (bool) wp_using_ext_object_cache(),
+		'defaultPrefix'     => 'wp_' === $wpdb->prefix,
 	);
 }
 

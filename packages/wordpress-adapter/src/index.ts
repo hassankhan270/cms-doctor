@@ -58,6 +58,14 @@ export interface Diagnostics {
   debugDisplay: boolean;
   fileEditingDisabled: boolean;
   pluginUpdates: { plugin: string; newVersion: string }[];
+  /** Sent by companion plugin 0.2.0 and later. */
+  database?: {
+    autoloadBytes: number;
+    revisions: number;
+    expiredTransients: number;
+    objectCache: boolean;
+    defaultPrefix: boolean;
+  };
 }
 
 export interface Collection<T> {

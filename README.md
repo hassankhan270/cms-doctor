@@ -10,11 +10,22 @@ First milestone (specification §16).
 | Included | Not yet |
 | --- | --- |
 | WordPress connection over Application Passwords | Dashboard and HTTP API |
-| Security, performance and content scans | Applying fixes, approvals, rollback |
-| MCP server, CLI, agent skills | Lighthouse / Core Web Vitals |
-| Companion diagnostics plugin | Local source-code and dependency scanning |
-| Reports (PDF, Markdown, JSON), scan history, local audit log | Readability and grammar checks |
+| Security, performance, SEO, content and local code scans | Applying fixes, approvals, rollback |
+| MCP server, CLI, agent skills | Database query profiling |
+| Companion diagnostics plugin | Grammar and spelling checks |
+| Reports (PDF, Markdown, JSON), scan history, local audit log | Rankings and backlinks |
 | | Strapi, Payload, Directus |
+
+Optional scan checks are command flags:
+
+```bash
+node apps/cli/bundle/cli.js scan --all --pagespeed --source ./wp-content --osv
+```
+
+- `--pagespeed`: Core Web Vitals. Sends your home page address to Google.
+- `--source <folder>`: source code scan.
+- `--osv`: dependency check, with `--source`. Sends package names and versions to api.osv.dev.
+- `--vuln-feed <file>`: known plugin and theme vulnerabilities.
 
 No LLM is used by the scanners. Nothing here writes to your site, apart from the companion plugin recording its own request log.
 

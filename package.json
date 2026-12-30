@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -b tsconfig.build.json && node scripts/bundle.mjs",
     "test": "pnpm build && vitest run",
-    "audit:site": "node --env-file-if-exists=.env apps/cli/bundle/cli.js scan --all"
+    "audit:site": "node apps/cli/bundle/cli.js scan --all"
   },
   "license": "MIT",
   "devDependencies": {

@@ -2,9 +2,9 @@ import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { buildReport, MODULES, toMarkdown, toPdf, type AuditReport, type ModuleName, type ScanResult } from '@cms-guardian/core';
 import { findProjectConfig, loadConfig, WordPressAdapter } from '@cms-guardian/wordpress-adapter';
-import { scanContent } from '@cms-guardian/content-agent';
+import { scanContent, scanSeo } from '@cms-guardian/content-agent';
 import { scanPerformance } from '@cms-guardian/performance-agent';
-import { scanSecurity } from '@cms-guardian/security-agent';
+import { scanCode, scanSecurity } from '@cms-guardian/security-agent';
 
 /** A new adapter per run, so no scan reuses stale page fetches. */
 export const connect = async () => new WordPressAdapter(await loadConfig());
@@ -14,13 +14,31 @@ export function dataDir(): string {
   return process.env.CMS_GUARDIAN_DATA_DIR ?? (config ? dirname(config) : join(process.cwd(), '.cms-guardian'));
 }
 
-export async function runAudit(modules: readonly ModuleName[] = MODULES): Promise<AuditReport> {
+/** Optional checks. Each one is off unless asked for. */
+export interface AuditOptions {
+  /** Sends the home page address to Google PageSpeed Insights. */
+  pagespeed?: boolean;
+  pagespeedKey?: string;
+  /** Local folder for the source code scan. */
+  source?: string;
+  /** Sends dependency names and versions to api.osv.dev. */
+  osv?: boolean;
+  /** Downloaded vulnerability feed (JSON). */
+  vulnFeed?: string;
+}
+
+export async function runAudit(modules: readonly ModuleName[] = MODULES, options: AuditOptions = {}): Promise<AuditReport> {
   const wp = await connect();
   await wp.testConnection(); // Fail early and clearly on bad credentials.
   const scanners: Record<ModuleName, () => Promise<ScanResult>> = {
-    security: () => scanSecurity(wp, { vulnFeed: process.env.CMS_GUARDIAN_VULN_FEED }),
-    performance: () => scanPerformance(wp),
+    security: () => scanSecurity(wp, { vulnFeed: options.vulnFeed }),
+    performance: () =>
+      scanPerformance(wp, {
+        pageSpeed: { enabled: options.pagespeed, apiKey: options.pagespeedKey },
+      }),
+    seo: () => scanSeo(wp),
     content: () => scanContent(wp),
+    code: () => scanCode({ sourceDir: options.source, osv: options.osv }),
   };
   // Performance runs first and alone, so other scans do not skew its timings.
   const order = [...modules].sort((a, b) => Number(b === 'performance') - Number(a === 'performance'));

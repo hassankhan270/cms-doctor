@@ -1,6 +1,7 @@
 import { Scan, type HttpResponse, type ScanResult } from '@cms-guardian/core';
 import type { WordPressAdapter } from '@cms-guardian/wordpress-adapter';
 import { parse } from 'node-html-parser';
+import { assetChecks, coreWebVitals, databaseChecks, type PageSpeedOptions } from './extra.js';
 
 export const THRESHOLDS = {
   ttfbMs: 800,
@@ -14,7 +15,7 @@ export const THRESHOLDS = {
 
 const CONDITIONS = 'single request from the scanning machine, no browser rendering';
 
-export async function scanPerformance(wp: WordPressAdapter, options: { maxPages?: number } = {}): Promise<ScanResult> {
+export async function scanPerformance(wp: WordPressAdapter, options: { maxPages?: number; pageSpeed?: PageSpeedOptions } = {}): Promise<ScanResult> {
   const scan = new Scan('performance');
   const pages: { url: string; response: HttpResponse }[] = [];
 
@@ -159,7 +160,9 @@ export async function scanPerformance(wp: WordPressAdapter, options: { maxPages?
     }
   });
 
-  scan.skip('core-web-vitals', 'Needs Lighthouse or PageSpeed Insights, not integrated yet');
-  scan.skip('database-queries', 'No trusted database integration');
+  await assetChecks(scan, wp, pages);
+  await databaseChecks(scan, wp);
+  await coreWebVitals(scan, wp.baseUrl.href, options.pageSpeed ?? {});
+  scan.skip('database-queries', 'Individual queries are not profiled; use a tool such as Query Monitor');
   return scan.result();
 }

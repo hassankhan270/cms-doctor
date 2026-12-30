@@ -27,7 +27,7 @@ override both. No credentials are written to agent configuration.
 
 ## Vulnerability data
 
-Set `CMS_GUARDIAN_VULN_FEED` to a downloaded Wordfence Intelligence feed (JSON). Check Wordfence's current
+Pass `scan --vuln-feed <file>` with a downloaded Wordfence Intelligence feed (JSON). Check Wordfence's current
 access and licence terms. The parser follows the feed format as understood at the time of writing and has
 not been verified against a live download. Without a feed, the vulnerability check is reported as not performed.
 

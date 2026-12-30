@@ -1,8 +1,11 @@
 import { Scan, type ScanResult, type Severity } from '@cms-guardian/core';
 import type { Diagnostics, WordPressAdapter } from '@cms-guardian/wordpress-adapter';
+import { hardeningChecks, phpEndOfSupport } from './hardening.js';
 import { cvssSeverity, loadFeed, matchAdvisories } from './vulnerabilities.js';
 
 export * from './vulnerabilities.js';
+export * from './code.js';
+export { phpEndOfSupport } from './hardening.js';
 
 const HEADERS: [header: string, severity: Severity, purpose: string][] = [
   ['strict-transport-security', 'medium', 'forces browsers to use HTTPS'],
@@ -18,6 +21,14 @@ const EXPOSED_FILES: [path: string, signature: RegExp, severity: Severity][] = [
   ['wp-config.php~', /DB_PASSWORD/, 'critical'],
   ['wp-content/debug.log', /PHP (Notice|Warning|Fatal|Deprecated)/, 'high'],
   ['.git/HEAD', /^ref: refs\//, 'high'],
+  ['wp-config.php.save', /DB_PASSWORD/, 'critical'],
+  ['wp-config.php.old', /DB_PASSWORD/, 'critical'],
+  ['.wp-config.php.swp', /^b0VIM|DB_PASSWORD/, 'critical'],
+  ['backup.sql', /^(-- (MySQL|MariaDB)|CREATE TABLE|INSERT INTO)/m, 'critical'],
+  ['database.sql', /^(-- (MySQL|MariaDB)|CREATE TABLE|INSERT INTO)/m, 'critical'],
+  ['backup.zip', /^PK\x03\x04/, 'critical'],
+  ['phpinfo.php', /<title>(PHP [\d.]+ - )?phpinfo\(\)/, 'high'],
+  ['readme.html', /<title>WordPress/, 'info'],
 ];
 
 export async function scanSecurity(wp: WordPressAdapter, options: { vulnFeed?: string } = {}): Promise<ScanResult> {
@@ -75,15 +86,17 @@ export async function scanSecurity(wp: WordPressAdapter, options: { vulnFeed?: s
       const response = await wp.http.request(wp.url(path), { maxRedirects: 0 });
       if (response.status !== 200 || !signature.test(response.body)) continue;
       scan.add({
-        ruleId: 'security.exposed-file', title: `Sensitive file is publicly readable: ${path}`, severity,
+        ruleId: 'security.exposed-file', title: severity === 'info' ? `Default file is publicly readable: ${path}` : `Sensitive file is publicly readable: ${path}`, severity,
         affected: [wp.url(path)], description: 'Anyone can download this file.',
         evidence: ['HTTP 200 and content matches the expected file type (content not recorded)'],
         detectionMethod: 'Anonymous GET',
-        remediation: 'Remove the file or block it in the web server, then rotate any credentials it held.',
+        remediation: severity === 'info' ? 'Delete the file or block it in the web server.' : 'Remove the file or block it in the web server, then rotate any credentials it held.',
         validation: 'The URL returns 403 or 404.',
       });
     }
   });
+
+  await hardeningChecks(scan, wp);
 
   await scan.check('directory-listing', async () => {
     const url = wp.url('wp-content/uploads/');
@@ -193,6 +206,21 @@ export async function scanSecurity(wp: WordPressAdapter, options: { vulnFeed?: s
           remediation: 'Turn off WP_DEBUG_DISPLAY in wp-config.php.', validation: 'Diagnostics report debugDisplay false.',
         });
       }
+      const ended = phpEndOfSupport(d.phpVersion);
+      if (ended) {
+        scan.add({
+          ...common, ruleId: 'security.php-unsupported', title: `PHP ${d.phpVersion} no longer receives security fixes`, severity: 'high',
+          affected: [`php@${d.phpVersion}`], description: `Support ended on ${ended}. Some hosts backport fixes, so confirm with yours.`,
+          remediation: 'Test the site on a supported PHP version, then upgrade.', validation: 'Diagnostics report a supported version.',
+        });
+      }
+      if (d.database?.defaultPrefix) {
+        scan.add({
+          ...common, ruleId: 'security.default-table-prefix', title: 'Default database table prefix', severity: 'info', affected: [base],
+          description: 'A minor aid to generic SQL injection. Changing it on a live site is risky.',
+          remediation: 'Use a custom prefix on new installs.', validation: 'Diagnostics report a custom prefix.',
+        });
+      }
       if (!d.fileEditingDisabled) {
         scan.add({
           ...common, ruleId: 'security.file-editor', title: 'Dashboard file editor is enabled', severity: 'low',
@@ -224,7 +252,7 @@ export async function scanSecurity(wp: WordPressAdapter, options: { vulnFeed?: s
   if (diagnostics) inventory.push({ type: 'core', slug: 'wordpress', version: diagnostics.wordpressVersion });
 
   if (!options.vulnFeed) {
-    scan.skip('known-vulnerabilities', 'No advisory feed configured (CMS_GUARDIAN_VULN_FEED)');
+    scan.skip('known-vulnerabilities', 'No advisory feed given (--vuln-feed)');
   } else if (!inventory.length) {
     scan.skip('known-vulnerabilities', 'No component inventory available');
   } else {

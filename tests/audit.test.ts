@@ -78,7 +78,7 @@ describe('MCP audit', () => {
     const audit = await call('cms_full_audit');
     expect(audit.isError).toBe(false);
     const findings = (await call('cms_get_findings')).text;
-    for (const rule of ['security.exposed-file', 'security.user-enumeration', 'content.broken-links', 'content.image-alt', 'content.stale']) {
+    for (const rule of ['security.exposed-file', 'security.user-enumeration', 'content.broken-links', 'content.image-alt', 'content.stale', 'seo.no-sitemap', 'seo.viewport']) {
       expect(findings).toContain(rule);
     }
     expect(audit.text).toContain('plugin-inventory'); // reported as not performed for an editor

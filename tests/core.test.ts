@@ -1,7 +1,10 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HttpClient, isPrivateAddress, Scan, buildReport, toMarkdown, toFixPlan, toPdf } from '../packages/core/dist/index.js';
-import { compareVersions, inRange, matchAdvisories } from '../packages/security-agent/dist/index.js';
-import { headingProblems, shingles, similarity } from '../packages/content-agent/dist/index.js';
+import { compareVersions, inRange, matchAdvisories, parseLockfile, phpEndOfSupport, scanCode } from '../packages/security-agent/dist/index.js';
+import { blocksAll, headingProblems, readingStats, shingles, similarity } from '../packages/content-agent/dist/index.js';
 import { parse } from 'node-html-parser';
 
 const finding = (ruleId: string, severity: 'low' | 'high') => ({
@@ -69,5 +72,41 @@ describe('content heuristics', () => {
     const words = 'one two three four five six seven'.split(' ');
     expect(similarity(shingles(words), shingles(words))).toBe(1);
     expect(similarity(shingles(words), shingles([...words].reverse()))).toBe(0);
+  });
+});
+
+describe('stricter checks', () => {
+  it('finds risky source lines without recording secrets', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'code-'));
+    const key = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+    await writeFile(join(dir, 'bad.php'), [
+      '<?php',
+      'eval(base64_decode($x));',
+      'echo $_GET["q"];',
+      '$wpdb->query("DELETE FROM t WHERE id = $id");',
+      `$k = "${key}";`,
+    ].join('\n'));
+    await writeFile(join(dir, 'good.php'), '<?php\n$wpdb->get_var("SELECT 1 FROM {$wpdb->posts}");\ncurl_exec($c); $db->exec($s);\n');
+    const result = await scanCode({ sourceDir: dir });
+    await rm(dir, { recursive: true, force: true });
+    expect(result.findings.map((f) => f.ruleId).sort()).toEqual(
+      ['code.eval', 'code.hardcoded-secret', 'code.obfuscated-eval', 'code.reflected-output', 'code.sql-interpolation'],
+    );
+    expect(result.findings.flatMap((f) => f.affected).some((a) => a.startsWith('good.php'))).toBe(false);
+    expect(JSON.stringify(result)).not.toContain(key);
+  });
+
+  it('says so when the code scan did not run', async () => {
+    expect((await scanCode()).checks).toMatchObject([{ id: 'source-code', status: 'skipped' }]);
+  });
+
+  it('parses lockfiles, robots.txt, PHP support and reading ease', () => {
+    expect(parseLockfile('composer.lock', '{"packages":[{"name":"a/b","version":"v1.2.0"}]}')).toEqual([{ ecosystem: 'Packagist', name: 'a/b', version: '1.2.0' }]);
+    expect(parseLockfile('package-lock.json', '{"packages":{"":{},"node_modules/x/node_modules/@s/y":{"version":"2.0.0"}}}')).toEqual([{ ecosystem: 'npm', name: '@s/y', version: '2.0.0' }]);
+    expect(blocksAll('User-agent: *\nDisallow: /')).toBe(true);
+    expect(blocksAll('User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nDisallow: /wp-admin/')).toBe(false);
+    expect(phpEndOfSupport('8.1.2', Date.parse('2026-06-01'))).toBe('2025-12-31');
+    expect(phpEndOfSupport('8.4.1', Date.parse('2026-06-01'))).toBeUndefined();
+    expect(readingStats('The cat sat. The dog ran.').ease).toBeGreaterThan(90);
   });
 });

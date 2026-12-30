@@ -2,11 +2,12 @@ import { Scan, type ScanResult, type Severity } from '@cms-guardian/core';
 import type { WordPressAdapter, WpContent } from '@cms-guardian/wordpress-adapter';
 import { parse, type HTMLElement } from 'node-html-parser';
 
+export * from './seo.js';
+
 export interface ContentOptions {
   thinWords?: number;
   staleDays?: number;
   maxLinks?: number;
-  maxPages?: number;
 }
 
 interface Doc {
@@ -14,6 +15,19 @@ interface Doc {
   root: HTMLElement;
   title: string;
   words: string[];
+}
+
+/** Flesch reading ease with an estimated syllable count. English only. */
+export function readingStats(text: string): { words: number; ease: number; longSentences: number } {
+  const sentences = text.split(/[.!?]+(?:\s|$)|\n+/).map((s) => s.match(/[A-Za-z][A-Za-z'’-]*/g) ?? []).filter((w) => w.length);
+  const words = sentences.flat();
+  if (!words.length) return { words: 0, ease: 100, longSentences: 0 };
+  const syllables = words.reduce((sum, w) => sum + Math.max(1, w.toLowerCase().replace(/e$/, '').match(/[aeiouy]+/g)?.length ?? 0), 0);
+  return {
+    words: words.length,
+    ease: 206.835 - 1.015 * (words.length / sentences.length) - 84.6 * (syllables / words.length),
+    longSentences: sentences.filter((s) => s.length > 30).length,
+  };
 }
 
 export function shingles(words: string[], size = 5): Set<string> {
@@ -42,7 +56,7 @@ export function headingProblems(root: HTMLElement): string[] {
 }
 
 export async function scanContent(wp: WordPressAdapter, options: ContentOptions = {}): Promise<ScanResult> {
-  const { thinWords = 300, staleDays = 365, maxLinks = 100, maxPages = 20 } = options;
+  const { thinWords = 300, staleDays = 365, maxLinks = 100 } = options;
   const scan = new Scan('content');
   let docs: Doc[] = [];
 
@@ -50,6 +64,8 @@ export async function scanContent(wp: WordPressAdapter, options: ContentOptions 
     const { items, total } = await wp.content();
     docs = items.map((item) => {
       const root = parse(item.content.rendered);
+      // Inline CSS and scripts are not page text.
+      for (const el of root.querySelectorAll('style, script, noscript')) el.remove();
       return {
         item, root,
         title: parse(item.title.rendered).text.trim(),
@@ -127,24 +143,29 @@ export async function scanContent(wp: WordPressAdapter, options: ContentOptions 
       'New insertions of these images will have no alt text.', 'Fill in alt text in the media library.', 'medium');
   });
 
-  await scan.check('page-metadata', async () => {
-    const missing = { description: [] as { url: string }[], canonical: [] as { url: string }[], schema: [] as { url: string }[], title: [] as { url: string }[] };
-    for (const { item } of docs.slice(0, maxPages)) {
-      if (new URL(item.link).origin !== wp.baseUrl.origin) continue;
-      const response = await wp.page(item.link);
-      if (response.status !== 200) continue;
-      const root = parse(response.body);
-      const url = item.link;
-      if (!root.querySelector('title')?.text.trim()) missing.title.push({ url });
-      if (!root.querySelector('meta[name="description"]')?.getAttribute('content')?.trim()) missing.description.push({ url });
-      if (!root.querySelector('link[rel="canonical"]')) missing.canonical.push({ url });
-      if (!root.querySelector('script[type="application/ld+json"]') && !root.querySelector('[itemtype]')) missing.schema.push({ url });
+  await scan.check('placeholder-text', () =>
+    report('placeholder', 'Placeholder text is published', 'medium',
+      docs.filter((d) => /lorem ipsum|dolor sit amet/i.test(d.root.structuredText)).map((d) => ({ url: d.item.link })),
+      'Unfinished copy is visible to visitors.', 'Replace it with real text.'));
+
+  await scan.check('readability', async () => {
+    const lang = parse((await wp.page(wp.baseUrl.href)).body).querySelector('html')?.getAttribute('lang') ?? '';
+    if (!/^en\b/i.test(lang)) throw new Error('Readability and repeated words are checked for English sites only');
+    const hard: { url: string; note: string }[] = [];
+    const long: { url: string; note: string }[] = [];
+    const repeated: { url: string; note: string }[] = [];
+    for (const d of docs) {
+      const text = d.root.structuredText;
+      const doubled = text.match(/\b([a-z]{2,})[ \t]+\1\b/i);
+      if (doubled && !/^(had|that)$/i.test(doubled[1]!)) repeated.push({ url: d.item.link, note: doubled[0] });
+      const stats = readingStats(text);
+      if (stats.words < 100) continue;
+      if (stats.ease < 50) hard.push({ url: d.item.link, note: `Flesch reading ease ${Math.round(stats.ease)}` });
+      if (stats.longSentences > 2) long.push({ url: d.item.link, note: `${stats.longSentences} sentences over 30 words` });
     }
-    report('page-title', 'Pages without a <title>', 'medium', missing.title, 'Search results need a title.', 'Fix the theme or SEO plugin.');
-    report('meta-description', 'Missing meta descriptions', 'low', missing.description,
-      'Search engines will pick their own snippet.', 'Write descriptions with an SEO plugin.');
-    report('canonical', 'Missing canonical links', 'low', missing.canonical, 'Duplicate URLs may be indexed.', 'Add canonical tags.');
-    report('structured-data', 'No structured data', 'info', missing.schema, 'Rich results are unavailable.', 'Add schema markup.', 'medium');
+    report('readability', 'Hard-to-read text', 'low', hard, 'A Flesch score under 50 is difficult for general readers.', 'Use shorter sentences and plainer words.', 'low');
+    report('long-sentences', 'Many long sentences', 'info', long, 'Long sentences are harder to follow.', 'Split them.', 'low');
+    report('repeated-words', 'Repeated words', 'low', repeated, 'Usually a typing mistake.', 'Remove the extra word.', 'low');
   });
 
   await scan.check('broken-links', async () => {
@@ -177,6 +198,6 @@ export async function scanContent(wp: WordPressAdapter, options: ContentOptions 
     if (links.size > checked.length) scan.skip('remaining-links', `${links.size - checked.length} link(s) beyond the limit of ${maxLinks}`);
   });
 
-  scan.skip('readability-and-grammar', 'Not implemented; ask your coding agent to review specific pages');
+  scan.skip('grammar-and-spelling', 'Not checked; ask your coding agent to review specific pages');
   return scan.result();
 }

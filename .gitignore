@@ -5,6 +5,7 @@ dist/
 .env.*
 !.env.example
 .cms-guardian/
+cms-guardian-reports/
 apps/cli/bundle/
 apps/cli/assets/
 *.cms-guardian-backup
