@@ -168,7 +168,7 @@ export async function install(agent: Agent, o: Options): Promise<string[]> {
 
   const ignore = join(o.dir, '.gitignore');
   const lines = (await read(ignore)) ?? '';
-  const missing = ['.cms-guardian/', '*.cms-guardian-backup'].filter((l) => !lines.split(/\r?\n/).includes(l));
+  const missing = ['.cms-guardian/', 'cms-guardian-reports/', '*.cms-guardian-backup'].filter((l) => !lines.split(/\r?\n/).includes(l));
   if (missing.length && !o.dryRun) {
     await writeFile(ignore, `${lines}${lines && !lines.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
     log.push(`added ${missing.join(', ')} to ${ignore}`);

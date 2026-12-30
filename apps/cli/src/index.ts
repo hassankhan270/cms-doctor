@@ -5,7 +5,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { MODULES, toMarkdown, type ModuleName } from '@cms-guardian/core';
-import { connect, createServer, dataDir, pdfPath, runAudit } from '@cms-guardian/mcp-server';
+import { connect, createServer, pdfPath, reportsDir, runAudit } from '@cms-guardian/mcp-server';
 import { findProjectConfig, saveConnection, WordPressAdapter } from '@cms-guardian/wordpress-adapter';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { AGENTS } from './agents.js';
@@ -94,8 +94,9 @@ async function main(): Promise<void> {
       const { projectFile, secretFile } = await saveConnection(config, dir);
       const ignore = join(dir, '.gitignore');
       const ignored = existsSync(ignore) ? await readFile(ignore, 'utf8') : '';
-      if (!ignored.split(/\r?\n/).includes('.cms-guardian/')) {
-        await appendFile(ignore, `${ignored && !ignored.endsWith('\n') ? '\n' : ''}.cms-guardian/\n`);
+      const missing = ['.cms-guardian/', 'cms-guardian-reports/'].filter((l) => !ignored.split(/\r?\n/).includes(l));
+      if (missing.length) {
+        await appendFile(ignore, `${ignored && !ignored.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
       }
       console.log(`Connected to ${result.site.name} as ${result.user.name} (${result.user.roles.join(', ')}).`);
       console.log(`Site and username: ${projectFile}\nPassword (readable only by you, not encrypted): ${secretFile}`);
@@ -136,7 +137,7 @@ async function main(): Promise<void> {
       if (module && !MODULES.includes(module)) throw new Error(`Unknown scan "${module}"`);
       const report = await runAudit(module && !values.all ? [module] : MODULES, checks);
       console.log(toMarkdown(report));
-      console.error(`\nPDF report: ${pdfPath(report)}\nMarkdown and JSON copies are in ${dataDir()}/reports`);
+      console.error(`\nPDF report: ${pdfPath(report)}\nMarkdown and JSON copies are in ${reportsDir()}`);
       return;
     }
 

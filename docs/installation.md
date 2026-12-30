@@ -33,5 +33,5 @@ not been verified against a live download. Without a feed, the vulnerability che
 
 ## Output
 
-Reports and `audit.log` go to `.cms-guardian/` in the working directory, or `CMS_GUARDIAN_DATA_DIR`.
+Reports go to `cms-guardian-reports/` in the project root and `audit.log` to `.cms-guardian/`. `CMS_GUARDIAN_DATA_DIR` moves both.
 They describe your site's weaknesses, so keep them private.

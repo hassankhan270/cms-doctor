@@ -49,12 +49,18 @@ export async function runAudit(modules: readonly ModuleName[] = MODULES, options
   return report;
 }
 
+/** Visible in the project root, next to the hidden .cms-guardian settings folder. */
+export function reportsDir(): string {
+  const data = process.env.CMS_GUARDIAN_DATA_DIR;
+  return data ? join(data, 'reports') : join(dirname(dataDir()), 'cms-guardian-reports');
+}
+
 const reportName = (report: AuditReport) => report.generatedAt.replace(/[:.]/g, '-');
 
-export const pdfPath = (report: AuditReport) => join(dataDir(), 'reports', `${reportName(report)}.pdf`);
+export const pdfPath = (report: AuditReport) => join(reportsDir(), `${reportName(report)}.pdf`);
 
 async function save(report: AuditReport): Promise<void> {
-  const dir = join(dataDir(), 'reports');
+  const dir = reportsDir();
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, `${reportName(report)}.json`), JSON.stringify(report, null, 2), { mode: 0o600 });
   await writeFile(join(dir, `${reportName(report)}.md`), toMarkdown(report), { mode: 0o600 });
